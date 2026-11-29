@@ -11,7 +11,7 @@ void ORTSaveCodeAndDescriptionToError(int code, const char* descriptionCstr, NSE
   if (!error) return;
 
   NSString* description = [NSString stringWithCString:descriptionCstr
-                                             encoding:NSUTF8StringEncoding];
+                                             encoding:NSASCIIStringEncoding];
 
   *error = [NSError errorWithDomain:kOrtErrorDomain
                                code:code

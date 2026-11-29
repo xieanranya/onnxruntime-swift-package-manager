@@ -1,5 +1,7 @@
-// swift-tools-version: 5.9
-
+// swift-tools-version: 5.6
+//   The swift-tools-version declares the minimum version of Swift required to build this package and MUST be the first
+//   line of this file. 5.6 is required to support zip files for the pod archive binaryTarget.
+//
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 //
@@ -19,8 +21,8 @@ import class Foundation.ProcessInfo
 
 let package = Package(
     name: "onnxruntime",
-    platforms: [.iOS(.v15),
-                .macOS(.v14)],
+    platforms: [.iOS(.v13),
+                .macOS(.v11)],
     products: [
         .library(name: "onnxruntime",
                  type: .static,
@@ -52,16 +54,37 @@ let package = Package(
     cxxLanguageStandard: .cxx17
 )
 
-// 二进制框架：原 https://download.onnxruntime.ai 已失效（微软下架了
-// onnxruntime-swift-package-manager 仓库与全部 pod archive）。
-// 本仓库是 1.24.2 的完整镜像，二进制改由本项目 Release 资产托管，
-// 内容取自官方 NuGet Microsoft.ML.OnnxRuntime 1.24.2 的
-// runtimes/ios/native/onnxruntime.xcframework.zip（未做任何修改）。
-package.targets.append(
-    Target.binaryTarget(
-        name: "onnxruntime",
-        url: "https://github.com/xieanranya/onnxruntime-swift-package-manager/releases/download/1.24.2/onnxruntime.xcframework.zip",
-        // SHA256 checksum
-        checksum: "a161fe8628ed3bf8d97915bd34063fe115f58a1b9b0f4f0baec78c62487ac3ee"
+// Add the ORT CocoaPods C/C++ pod archive as a binary target.
+//
+// There are 2 scenarios:
+// - Target will be set to a released pod archive and its checksum.
+//
+// - Target will be set to a local pod archive.
+//   This can be used to test with the latest (not yet released) ORT Objective-C source code.
+
+// CI or local testing where you have built/obtained the pod archive matching the current source code.
+// Requires the ORT_POD_LOCAL_PATH environment variable to be set to specify the location of the pod.
+if let pod_archive_path = ProcessInfo.processInfo.environment["ORT_POD_LOCAL_PATH"] {
+    // ORT_POD_LOCAL_PATH MUST be a path that is relative to Package.swift.
+    //
+    // To build locally, tools/ci_build/github/apple/build_and_assemble_apple_pods.py can be used
+    // See https://onnxruntime.ai/docs/build/custom.html#ios
+    //  Example command:
+    //    python3 tools/ci_build/github/apple/build_and_assemble_apple_pods.py \
+    //      --variant Full \
+    //      --build-settings-file tools/ci_build/github/apple/default_full_apple_framework_build_settings.json
+    //
+    // This should produce the pod archive in build/apple_pod_staging, and ORT_POD_LOCAL_PATH can be set to
+    // "build/apple_pod_staging/pod-archive-onnxruntime-c-???.zip" where '???' is replaced by the version info in the
+    // actual filename.
+    package.targets.append(Target.binaryTarget(name: "onnxruntime", path: pod_archive_path))
+
+} else {
+    // ORT release
+    package.targets.append(
+       Target.binaryTarget(name: "onnxruntime",
+                           url: "https://github.com/xieanranya/onnxruntime-swift-package-manager/releases/download/1.20.0/pod-archive-onnxruntime-c-1.20.0.zip",
+                           // SHA256 checksum
+                           checksum: "5a2f1f87063984732ecdad1f4e380d86e120e5bad2f905cc7c17d3fef7ceb723")
     )
-)
+}
